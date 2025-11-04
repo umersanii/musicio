@@ -1,7 +1,6 @@
 // Content script for YouTube Music
 // Extracts track information and sends it to background script
 
-const port = chrome.runtime.connect({ name: 'musicio' });
 console.log('MusicIO: Content script loaded');
 
 let lastTrackData = null;
@@ -98,16 +97,25 @@ function shouldSendUpdate(trackData) {
   return false;
 }
 
-// Send track data via persistent port
+// Send track data via one-time message (wakes up service worker if needed)
 function sendTrackData(trackData) {
   if (!trackData) return;
 
   try {
-    port.postMessage({ type: 'TRACK_UPDATE', data: trackData });
-    console.log('MusicIO: Track data sent:', trackData);
+    // Use sendMessage instead of port - this will wake up the service worker
+    chrome.runtime.sendMessage(
+      { type: 'TRACK_UPDATE', data: trackData },
+      (response) => {
+        if (chrome.runtime.lastError) {
+          console.error('MusicIO: Error sending message:', chrome.runtime.lastError);
+        } else {
+          console.log('MusicIO: Track data sent successfully:', trackData);
+        }
+      }
+    );
     lastSentTrack = { ...trackData }; // Keep track of what we sent
   } catch (error) {
-    console.error('MusicIO: Error sending via port:', error);
+    console.error('MusicIO: Error sending message:', error);
   }
 }
 

@@ -5,26 +5,25 @@ console.log("MusicIO: Background script loaded");
 
 let lastSentData = null; // Prevent duplicate sends
 
-// Listen for persistent port connections from content script
-chrome.runtime.onConnect.addListener((port) => {
-  if (port.name === "musicio") {
-    console.log("MusicIO: Connected to content script");
-    
-    port.onMessage.addListener(async (message) => {
-      if (message.type === "TRACK_UPDATE") {
-        await handleTrackUpdate(message.data);
-      }
-    });
-    
-    port.onDisconnect.addListener(() => {
-      console.log("MusicIO: Content script disconnected");
-    });
-  }
-});
-
-// Listen for messages from popup
+// Listen for messages from content script and popup
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  console.log("MusicIO: Received message:", message.type);
+  
+  if (message.type === "TRACK_UPDATE") {
+    // Handle track updates from content script
+    handleTrackUpdate(message.data)
+      .then(() => {
+        sendResponse({ success: true });
+      })
+      .catch((error) => {
+        console.error("MusicIO: Error handling track update:", error);
+        sendResponse({ success: false, error: error.message });
+      });
+    return true; // Keep channel open for async response
+  }
+  
   if (message.type === "TEST_WEBHOOK") {
+    // Handle webhook tests from popup
     testWebhook(message.webhookUrl)
       .then(() => sendResponse({ success: true, message: 'Webhook test successful!' }))
       .catch((err) => sendResponse({ success: false, message: err.message }));

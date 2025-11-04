@@ -4,7 +4,9 @@ A lightweight Microsoft Edge extension that detects tracks on YouTube Music and 
 
 ## Features
 - Real-time play/pause detection via HTML5 video events
+- **Background monitoring**: Detects track changes even when tab is not focused
 - Sends formatted track updates to webhooks
+- **Service worker optimized**: Uses one-time messages to wake service worker on updates
 - Minimal, dependency-free (vanilla JS)
 - Ignores auto-pauses on tab switches and prevents duplicates
 - Simple popup UI for webhook config and testing
