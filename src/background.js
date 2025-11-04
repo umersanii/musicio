@@ -43,15 +43,16 @@ async function handleTrackUpdate(trackData) {
       return;
     }
 
-    // Prevent sending duplicate data
+    // Check for duplicate data (including state changes)
     const dataSignature = `${trackData.title}-${trackData.artist}-${trackData.state}`;
     const lastSignature = lastSentData ? `${lastSentData.title}-${lastSentData.artist}-${lastSentData.state}` : null;
     
     if (dataSignature === lastSignature) {
-      console.log("MusicIO: Skipping duplicate update");
+      console.log("MusicIO: Skipping duplicate update (same track and state)");
       return;
     }
 
+    // Send the update (includes both track changes and state changes)
     await sendToWebhook(webhookUrl, trackData);
     console.log("MusicIO: Successfully sent to webhook");
     lastSentData = trackData;
@@ -62,8 +63,12 @@ async function handleTrackUpdate(trackData) {
 
 // Send formatted track info to Discord webhook
 async function sendToWebhook(url, data) {
+  // Format state emoji
+  const stateEmoji = data.state === 'playing' ? '▶️' : '⏸️';
+  const stateText = data.state === 'playing' ? 'Now Playing' : 'Paused';
+  
   const payload = {
-    content: `🎵 **${data.title || "Unknown"}** by *${data.artist || "Unknown"}*\n🎧 Album: *${data.album || "Unknown"}*\n⏱️ ${data.duration || "?"}`
+    content: `${stateEmoji} **${stateText}**\n🎵 **${data.title || "Unknown"}** by *${data.artist || "Unknown"}*\n🎧 Album: *${data.album || "Unknown"}*\n⏱️ ${data.duration || "?"}`
   };
 
   console.log("MusicIO: Sending payload to Discord:", payload);

@@ -15,8 +15,18 @@ function extractTrackInfo() {
     const title = document.querySelector('.title.style-scope.ytmusic-player-bar')?.textContent?.trim();
     const artist = document.querySelector('.byline.style-scope.ytmusic-player-bar')?.textContent?.trim();
     const thumbnail = document.querySelector('.image.style-scope.ytmusic-player-bar')?.src;
-    const playButton = document.querySelector('#play-pause-button');
-    const isPlaying = playButton?.getAttribute('aria-label')?.includes('Pause');
+    
+    // Check if video is actually playing by checking the video element
+    let isPlaying = false;
+    const videoElement = document.querySelector('video');
+    
+    if (videoElement) {
+      // Most reliable: check if video is actually playing
+      isPlaying = !videoElement.paused && !videoElement.ended && videoElement.readyState > 2;
+      console.log('MusicIO: Video element state - paused:', videoElement.paused, 'ended:', videoElement.ended, 'readyState:', videoElement.readyState, 'isPlaying:', isPlaying);
+    } else {
+      console.log('MusicIO: Video element not found!');
+    }
 
     // YouTube Music doesn't always show album or duration
     const durationElement = document.querySelector('.time-info.style-scope.ytmusic-player-bar');
@@ -53,23 +63,36 @@ function hasTrackChanged(newData, oldData) {
 
 // Check if we should send this update (ignore pause events when tab is hidden)
 function shouldSendUpdate(trackData) {
-  if (!trackData) return false;
+  if (!trackData) {
+    console.log('MusicIO: shouldSendUpdate - no trackData');
+    return false;
+  }
+  
+  console.log('MusicIO: shouldSendUpdate check', {
+    currentTrack: trackData.title,
+    currentState: trackData.state,
+    lastSentTrack: lastSentTrack?.title,
+    lastSentState: lastSentTrack?.state,
+    isTabVisible
+  });
   
   // Always send if it's a new track
   if (!lastSentTrack || trackData.title !== lastSentTrack.title || trackData.artist !== lastSentTrack.artist) {
+    console.log('MusicIO: New track detected - will send');
     return true;
   }
   
-  // If track is the same, only send state changes when tab is visible
-  // This prevents sending "paused" when user switches tabs
+  // Send playback state changes (play/pause) when tab is visible
   if (trackData.state !== lastSentTrack.state) {
     if (!isTabVisible && trackData.state === 'paused') {
       console.log('MusicIO: Ignoring pause event while tab is hidden');
       return false;
     }
+    console.log(`MusicIO: Playback state changed from ${lastSentTrack.state} to ${trackData.state} - will send`);
     return true;
   }
   
+  console.log('MusicIO: No changes detected - will not send');
   return false;
 }
 
@@ -91,23 +114,89 @@ function monitorTrack() {
   const trackData = extractTrackInfo();
   
   if (trackData && hasTrackChanged(trackData, lastTrackData)) {
-    console.log('MusicIO: Track changed or state updated');
+    console.log('MusicIO: Track changed or state updated', {
+      title: trackData.title,
+      artist: trackData.artist,
+      state: trackData.state,
+      previousState: lastTrackData?.state
+    });
     
     // Only send if conditions are met (e.g., not pausing due to tab switch)
     if (shouldSendUpdate(trackData)) {
+      console.log('MusicIO: Sending update to background script');
       sendTrackData(trackData);
+    } else {
+      console.log('MusicIO: Update blocked by shouldSendUpdate()');
     }
     
     lastTrackData = trackData;
   }
 }
 
+// Real-time play/pause detection using video element events
+function setupPlayPauseObserver() {
+  const videoElement = document.querySelector('video');
+  if (!videoElement) {
+    console.log('MusicIO: Video element not found yet');
+    return false;
+  }
+
+  console.log('MusicIO: Setting up event listeners on video element');
+  
+  // Listen for play and pause events directly on the video
+  videoElement.addEventListener('play', () => {
+    if (isTabVisible) {
+      console.log('MusicIO: Video play event detected!');
+      setTimeout(monitorTrack, 50);
+    }
+  });
+  
+  videoElement.addEventListener('pause', () => {
+    if (isTabVisible) {
+      console.log('MusicIO: Video pause event detected!');
+      setTimeout(monitorTrack, 50);
+    }
+  });
+
+  console.log('MusicIO: Video event listeners attached');
+  return true;
+}
+
+// Setup keyboard shortcut listener (spacebar for play/pause)
+function setupKeyboardListener() {
+  document.addEventListener('keydown', (event) => {
+    // Spacebar or K key for play/pause (only when tab is visible)
+    if ((event.code === 'Space' || event.key === 'k') && !event.target.matches('input, textarea')) {
+      if (isTabVisible) {
+        console.log('MusicIO: Keyboard play/pause detected');
+        setTimeout(monitorTrack, 100);
+      }
+    }
+  });
+  console.log('MusicIO: Keyboard listener attached');
+}
+
 // Start monitoring when ready
 function startMonitoring() {
   console.log('MusicIO: Starting track monitoring');
+  
+  // Initial check
   setTimeout(monitorTrack, 2000);
-  // Use simple polling every 5 seconds - less frequent to avoid interference
-  checkInterval = setInterval(monitorTrack, 5000);
+  
+  // Polling for track changes (less frequent now)
+  checkInterval = setInterval(monitorTrack, 10000);
+  
+  // Setup real-time play/pause detection with retries
+  function trySetupObserver(retries = 0) {
+    const success = setupPlayPauseObserver();
+    if (!success && retries < 5) {
+      console.log(`MusicIO: Retrying observer setup (${retries + 1}/5)`);
+      setTimeout(() => trySetupObserver(retries + 1), 1000);
+    }
+  }
+  trySetupObserver();
+  
+  setupKeyboardListener();
 }
 
 // Track visibility changes
@@ -126,7 +215,7 @@ document.addEventListener('visibilitychange', () => {
     // Resume monitoring when tab becomes visible
     if (!checkInterval) {
       console.log('MusicIO: Resumed monitoring');
-      checkInterval = setInterval(monitorTrack, 5000);
+      checkInterval = setInterval(monitorTrack, 10000);
       setTimeout(monitorTrack, 500);
     }
   }
