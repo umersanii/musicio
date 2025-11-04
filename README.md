@@ -5,10 +5,12 @@ A Microsoft Edge browser extension that detects music playing on YouTube Music a
 ## Features
 
 - 🎵 **Real-time Detection**: Automatically detects currently playing tracks on YouTube Music
-- 📡 **Webhook Integration**: Sends track data to your configured webhook endpoint
-- 🎨 **Simple UI**: Easy-to-use popup for webhook configuration
-- 🔄 **Live Updates**: Monitors play/pause state and track changes
+- ▶️ **Instant Playback State Updates**: Real-time play/pause detection using native video events
+- 📡 **Discord Webhook Integration**: Sends formatted track data to Discord channels
+- 🎨 **Simple UI**: Easy-to-use popup for webhook configuration and testing
+- 🔄 **Live Updates**: Monitors play/pause state and track changes instantly
 - 🎯 **Minimal & Lightweight**: Built with vanilla JavaScript, no dependencies
+- 🚫 **Smart Tab Switching**: Ignores auto-pause when switching tabs
 
 ## Installation
 
@@ -24,12 +26,17 @@ A Microsoft Edge browser extension that detects music playing on YouTube Music a
 
 ## Usage
 
-### 1. Configure Webhook
+### 1. Configure Discord Webhook
 
-1. Click the MusicIO extension icon in your toolbar
-2. Enter your webhook URL (e.g., `https://your-server.com/webhook`)
-3. Click "Save"
-4. (Optional) Click "Test" to verify the webhook is working
+1. Create a Discord webhook:
+   - Go to your Discord server settings
+   - Navigate to Integrations → Webhooks
+   - Click "New Webhook"
+   - Copy the webhook URL
+2. Click the MusicIO extension icon in your toolbar
+3. Paste your Discord webhook URL
+4. Click "Save"
+5. (Optional) Click "Test" to verify the webhook is working
 
 ### 2. Play Music
 
@@ -37,21 +44,32 @@ A Microsoft Edge browser extension that detects music playing on YouTube Music a
 2. Play any song
 3. The extension will automatically detect the track and send data to your webhook
 
-### 3. Webhook Payload
+### 3. Discord Message Format
 
-Your webhook will receive POST requests with the following JSON payload:
+The extension sends formatted messages to your Discord channel:
 
-```json
-{
-  "title": "Song Title",
-  "artist": "Artist Name",
-  "album": "Album Name",
-  "thumbnail": "https://lh3.googleusercontent.com/...",
-  "duration": "3:45",
-  "state": "playing",
-  "timestamp": "2025-11-04T12:00:00.000Z"
-}
+**When playing:**
 ```
+▶️ **Now Playing**
+🎵 **Song Title** by *Artist Name*
+🎧 Album: *Album Name*
+⏱️ 3:45
+```
+
+**When paused:**
+```
+⏸️ **Paused**
+🎵 **Song Title** by *Artist Name*
+🎧 Album: *Album Name*
+⏱️ 3:45
+```
+
+### 4. Real-time Features
+
+- **Instant play/pause detection**: Uses native HTML5 video events for zero-latency updates
+- **Smart filtering**: Ignores automatic pauses when switching browser tabs
+- **Duplicate prevention**: Won't spam the same track/state multiple times
+- **Persistent connection**: Maintains connection to background service for reliable updates
 
 ## Testing Your Webhook
 
@@ -93,23 +111,25 @@ Use webhook URL: `http://localhost:5000/webhook`
 musicio/
 ├── manifest.json          # Extension configuration
 ├── src/
-│   ├── content.js        # Extracts data from YouTube Music
-│   ├── background.js     # Handles webhook requests
+│   ├── content.js        # Extracts data from YouTube Music (real-time detection)
+│   ├── background.js     # Handles Discord webhook requests
 │   └── popup/
 │       ├── popup.html    # Popup UI
 │       ├── popup.js      # Popup logic
 │       └── popup.css     # Popup styling
 ├── icons/                # Extension icons
 ├── ARCHITECTURE.md       # Technical architecture
+├── PROJECT_SUMMARY.md    # Project overview
+├── QUICKSTART.md         # Quick start guide
 └── README.md            # This file
 ```
 
 ### Key Files
 
 - **manifest.json**: Extension manifest (Manifest V3)
-- **content.js**: Runs on YouTube Music pages, extracts track info
-- **background.js**: Service worker that sends webhook requests
-- **popup.html/js/css**: Extension popup for configuration
+- **content.js**: Runs on YouTube Music pages, uses video element events for real-time play/pause detection
+- **background.js**: Service worker that sends Discord webhook requests with formatted messages
+- **popup.html/js/css**: Extension popup for Discord webhook configuration and testing
 
 ### Building from Source
 
@@ -165,10 +185,14 @@ MIT License - Feel free to use and modify as needed.
 
 ## Roadmap
 
+- [x] Real-time play/pause detection
+- [x] Discord webhook integration
+- [x] Smart tab switching handling
 - [ ] Support for Spotify Web Player
 - [ ] Multiple webhook support
-- [ ] Custom webhook headers (for authentication)
 - [ ] Listening history tracking
+- [ ] Rich embeds for Discord messages
+- [ ] Album artwork in Discord messages
 - [ ] Export functionality
 - [ ] Dark mode UI
 

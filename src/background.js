@@ -61,29 +61,47 @@ async function handleTrackUpdate(trackData) {
   }
 }
 
-// Send formatted track info to Discord webhook
+// Send formatted track info to Discord webhook (using an embed)
 async function sendToWebhook(url, data) {
-  // Format state emoji
-  const stateEmoji = data.state === 'playing' ? '▶️' : '⏸️';
-  const stateText = data.state === 'playing' ? 'Now Playing' : 'Paused';
-  
-  const payload = {
-    content: `${stateEmoji} **${stateText}**\n🎵 **${data.title || "Unknown"}** by *${data.artist || "Unknown"}*\n🎧 Album: *${data.album || "Unknown"}*\n⏱️ ${data.duration || "?"}`
-  };
+    const stateEmoji = data.state === 'playing' ? '▶️' : '⏸️';
+    const stateText = data.state === 'playing' ? 'Now Playing' : 'Paused';
+    const color = data.state === 'playing' ? 0x1DB954 : 0xFFA500; // green / orange
 
-  console.log("MusicIO: Sending payload to Discord:", payload);
+    const embed = {
+        title: data.title || "Unknown Title",
+        url: data.trackUrl || undefined,
+        description: data.artist ? `**${data.artist}**` : undefined,
+        color,
+        fields: [
+            { name: "Album", value: data.album || "Unknown", inline: true },
+            { name: "Duration", value: data.duration || "Unknown", inline: true },
+            { name: "State", value: `${stateEmoji} ${stateText}`, inline: true }
+        ],
+        timestamp: new Date().toISOString(),
+        footer: { text: "MusicIO" }
+    };
 
-  const response = await fetch(url, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(payload)
-  });
+    // Optional artwork handling (thumbnail preferred for small images)
+    const artworkUrl = data.artwork || data.albumArt || data.artworkUrl || data.thumbnail;
+    if (artworkUrl) {
+        embed.thumbnail = { url: artworkUrl };
+    }
 
-  if (!response.ok) {
-    throw new Error(`HTTP error! status: ${response.status}`);
-  }
+    const payload = { embeds: [embed] };
 
-  console.log("MusicIO: Webhook sent successfully!");
+    console.log("MusicIO: Sending embed payload to Discord:", payload);
+
+    const response = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+    });
+
+    if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`);
+    }
+
+    console.log("MusicIO: Webhook embed sent successfully!");
 }
 
 // Test webhook manually
