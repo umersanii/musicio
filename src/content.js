@@ -1,6 +1,7 @@
 // Content script for YouTube Music
 // Extracts track information and sends it to background script
 
+const port = chrome.runtime.connect({ name: 'musicio' });
 console.log('MusicIO: Content script loaded');
 
 let lastTrackData = null;
@@ -9,29 +10,24 @@ let checkInterval = null;
 // Function to extract track information from YouTube Music DOM
 function extractTrackInfo() {
   try {
-    // YouTube Music DOM selectors
     const title = document.querySelector('.title.style-scope.ytmusic-player-bar')?.textContent?.trim();
     const artist = document.querySelector('.byline.style-scope.ytmusic-player-bar')?.textContent?.trim();
     const thumbnail = document.querySelector('.image.style-scope.ytmusic-player-bar')?.src;
-    
-    // Get play state
     const playButton = document.querySelector('#play-pause-button');
     const isPlaying = playButton?.getAttribute('aria-label')?.includes('Pause');
-    
-    // Get duration if available
-    const durationElement = document.querySelector('.time-info.style-scope.ytmusic-player-bar .time-info.style-scope.ytmusic-player-bar:last-child');
-    const duration = durationElement?.textContent?.trim();
 
-    if (!title || !artist) {
-      return null;
-    }
+    // YouTube Music doesn’t always show album or duration
+    const durationElement = document.querySelector('.time-info.style-scope.ytmusic-player-bar');
+    const duration = durationElement?.textContent?.trim() || '';
+
+    if (!title || !artist) return null;
 
     return {
-      title: title,
-      artist: artist,
-      album: '', // YouTube Music doesn't always show album in player bar
+      title,
+      artist,
+      album: '',
       thumbnail: thumbnail || '',
-      duration: duration || '',
+      duration,
       state: isPlaying ? 'playing' : 'paused',
       timestamp: new Date().toISOString()
     };
@@ -41,36 +37,33 @@ function extractTrackInfo() {
   }
 }
 
-// Function to check if track data has changed
+// Check if track data changed
 function hasTrackChanged(newData, oldData) {
   if (!oldData) return true;
   if (!newData) return false;
-  
-  return newData.title !== oldData.title ||
-         newData.artist !== oldData.artist ||
-         newData.state !== oldData.state;
+
+  return (
+    newData.title !== oldData.title ||
+    newData.artist !== oldData.artist ||
+    newData.state !== oldData.state
+  );
 }
 
-// Function to send track data to background script
+// Send track data via persistent port
 function sendTrackData(trackData) {
   if (!trackData) return;
-  
-  chrome.runtime.sendMessage({
-    type: 'TRACK_UPDATE',
-    data: trackData
-  }, (response) => {
-    if (chrome.runtime.lastError) {
-      console.error('MusicIO: Error sending message:', chrome.runtime.lastError);
-    } else {
-      console.log('MusicIO: Track data sent:', trackData);
-    }
-  });
+
+  try {
+    port.postMessage({ type: 'TRACK_UPDATE', data: trackData });
+    console.log('MusicIO: Track data sent:', trackData);
+  } catch (error) {
+    console.error('MusicIO: Error sending via port:', error);
+  }
 }
 
-// Main monitoring function
+// Main monitoring loop
 function monitorTrack() {
   const trackData = extractTrackInfo();
-  
   if (trackData && hasTrackChanged(trackData, lastTrackData)) {
     console.log('MusicIO: Track changed or state updated');
     sendTrackData(trackData);
@@ -78,44 +71,28 @@ function monitorTrack() {
   }
 }
 
-// Start monitoring when page is ready
+// Start monitoring when ready
 function startMonitoring() {
   console.log('MusicIO: Starting track monitoring');
-  
-  // Initial check
   setTimeout(monitorTrack, 2000);
-  
-  // Check every 3 seconds for updates
   checkInterval = setInterval(monitorTrack, 3000);
-  
-  // Also observe DOM changes for faster detection
-  const observer = new MutationObserver((mutations) => {
-    // Debounce the checks
-    clearTimeout(observer.timeout);
-    observer.timeout = setTimeout(monitorTrack, 500);
-  });
-  
-  // Observe the player bar for changes
+
   const playerBar = document.querySelector('ytmusic-player-bar');
   if (playerBar) {
-    observer.observe(playerBar, {
-      childList: true,
-      subtree: true,
-      characterData: true
+    const observer = new MutationObserver(() => {
+      clearTimeout(observer.timeout);
+      observer.timeout = setTimeout(monitorTrack, 500);
     });
+    observer.observe(playerBar, { childList: true, subtree: true, characterData: true });
   }
 }
 
-// Wait for page to be ready
 if (document.readyState === 'loading') {
   document.addEventListener('DOMContentLoaded', startMonitoring);
 } else {
   startMonitoring();
 }
 
-// Clean up on page unload
 window.addEventListener('beforeunload', () => {
-  if (checkInterval) {
-    clearInterval(checkInterval);
-  }
+  if (checkInterval) clearInterval(checkInterval);
 });

@@ -1,25 +1,33 @@
 {
   "manifest_version": 3,
+
   "name": "MusicIO",
-  "version": "1.0.0",
-  "description": "Detects music playing on YouTube Music and sends it to a webhook",
-  "permissions": [
-    "storage",
-    "activeTab"
-  ],
-  "host_permissions": [
-    "https://music.youtube.com/*"
-  ],
+  "version": "1.0",
+  "manifest_version": 3,
+  "description": "Send YouTube Music track info to Discord",
   "background": {
     "service_worker": "src/background.js"
   },
+"permissions": [
+  "activeTab",
+  "scripting",
+  "storage",
+  "alarms",
+  "notifications",
+  "tabs",
+  "https://music.youtube.com/*",
+  "https://discord.com/*"
+],
+  "host_permissions": [
+    "*://*/*"
+  ],
   "content_scripts": [
     {
       "matches": ["https://music.youtube.com/*"],
-      "js": ["src/content.js"],
-      "run_at": "document_idle"
+      "js": ["src/content.js"]
     }
   ],
+
   "action": {
     "default_popup": "src/popup/popup.html",
     "default_icon": {

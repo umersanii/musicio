@@ -14,6 +14,19 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   }
 });
 
+chrome.runtime.onConnect.addListener((port) => {
+  if (port.name === 'musicio') {
+    console.log('MusicIO: Connected to content script');
+
+    port.onMessage.addListener(async (message) => {
+      if (message.type === 'TRACK_UPDATE') {
+        await handleTrackUpdate(message.data);
+      }
+    });
+  }
+});
+
+
 // Handle track update from content script
 async function handleTrackUpdate(trackData) {
   console.log('MusicIO: Received track update:', trackData);
@@ -36,46 +49,88 @@ async function handleTrackUpdate(trackData) {
   }
 }
 
-// Send data to webhook
+// // Send data to webhook
+// async function sendToWebhook(url, data) {
+//   try {
+//     const response = await fetch(url, {
+//       method: 'POST',
+//       headers: {
+//         'Content-Type': 'application/json',
+//       },
+//       body: JSON.stringify(data)
+//     });
+//     console.log("Data sent to webhook:", data);
+    
+    
+//     if (!response.ok) {
+//       throw new Error(`HTTP error! status: ${response.status}`);
+//     }
+    
+//     console.log('MusicIO: Webhook response:', response.status);
+//     return true;
+//   } catch (error) {
+//     console.error('MusicIO: Webhook request failed:', error);
+//     throw error;
+//   }
+// }
+// Send data to Discord webhook
 async function sendToWebhook(url, data) {
+  // Build Discord-friendly message
+  const payload = {
+    content: `🎵 **${data.title || "Unknown"}** by *${data.artist || "Unknown"}*\n🎧 Album: *${data.album || "Unknown"}*\n⏱️ ${data.duration || "?"}`
+  };
+
+  console.log("MusicIO: Sending payload to Discord:", payload);
+  console.log("MusicIO: Webhook URL:", url);
+  console.log("MusicIO: Track Data:", data);
+
   try {
     const response = await fetch(url, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(data)
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
     });
-    
+
     if (!response.ok) {
       throw new Error(`HTTP error! status: ${response.status}`);
     }
-    
-    console.log('MusicIO: Webhook response:', response.status);
-    return true;
+
+    console.log("MusicIO: Webhook sent successfully!");
   } catch (error) {
-    console.error('MusicIO: Webhook request failed:', error);
-    throw error;
+    console.error("MusicIO: Webhook request failed:", error);
   }
 }
 
-// Test webhook endpoint
-async function testWebhook(url, sendResponse) {
-  const testData = {
-    title: "Test Song",
-    artist: "Test Artist",
-    album: "Test Album",
-    thumbnail: "",
-    duration: "3:00",
-    state: "playing",
-    timestamp: new Date().toISOString(),
-    test: true
-  };
+// // Test webhook endpoint
+// async function testWebhook(url, sendResponse) {
+//   const testData = {
+//     title: "Test Song",
+//     artist: "Test Artist",
+//     album: "Test Album",
+//     thumbnail: "",
+//     duration: "3:00",
+//     state: "playing",
+//     timestamp: new Date().toISOString(),
+//     test: true
+//   };
   
-  try {
-    await sendToWebhook(url, testData);
-    sendResponse({ success: true, message: 'Webhook test successful!' });
-  } catch (error) {
-    sendResponse({ success: false, message: error.message });
-  }
+//   try {
+//     await sendToWebhook(url, testData);
+//     sendResponse({ success: true, message: 'Webhook test successful!' });
+//   } catch (error) {
+//     sendResponse({ success: false, message: error.message });
+//   }
+// }
+async function testWebhook(url, data) {
+  const payload = {
+    content: `🎵 **lalala** by *artistso*\n🎧 Album: *albumso*\n⏱️ durationso`
+  };
+
+  const response = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload)
+  });
+
+  if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
 }
