@@ -61,7 +61,7 @@ function hasTrackChanged(newData, oldData) {
   );
 }
 
-// Check if we should send this update (ignore pause events when tab is hidden)
+// Check if we should send this update (intelligent filtering for background updates)
 function shouldSendUpdate(trackData) {
   if (!trackData) {
     console.log('MusicIO: shouldSendUpdate - no trackData');
@@ -76,19 +76,21 @@ function shouldSendUpdate(trackData) {
     isTabVisible
   });
   
-  // Always send if it's a new track
+  // Always send if it's a new track (even when tab is hidden)
   if (!lastSentTrack || trackData.title !== lastSentTrack.title || trackData.artist !== lastSentTrack.artist) {
-    console.log('MusicIO: New track detected - will send');
+    console.log('MusicIO: New track detected - will send (tab visible:', isTabVisible, ')');
     return true;
   }
   
-  // Send playback state changes (play/pause) when tab is visible
+  // Send playback state changes (play/pause)
   if (trackData.state !== lastSentTrack.state) {
+    // When tab is hidden, only send 'playing' state changes (user switched tracks in background)
+    // Ignore 'paused' state when hidden (might be auto-pause from tab switch)
     if (!isTabVisible && trackData.state === 'paused') {
-      console.log('MusicIO: Ignoring pause event while tab is hidden');
+      console.log('MusicIO: Ignoring pause event while tab is hidden (likely auto-pause)');
       return false;
     }
-    console.log(`MusicIO: Playback state changed from ${lastSentTrack.state} to ${trackData.state} - will send`);
+    console.log(`MusicIO: Playback state changed from ${lastSentTrack.state} to ${trackData.state} - will send (tab visible: ${isTabVisible})`);
     return true;
   }
   
@@ -109,7 +111,7 @@ function sendTrackData(trackData) {
   }
 }
 
-// Main monitoring loop
+// Main monitoring loop (continues even when tab is hidden)
 function monitorTrack() {
   const trackData = extractTrackInfo();
   
@@ -118,7 +120,8 @@ function monitorTrack() {
       title: trackData.title,
       artist: trackData.artist,
       state: trackData.state,
-      previousState: lastTrackData?.state
+      previousState: lastTrackData?.state,
+      tabVisible: isTabVisible
     });
     
     // Only send if conditions are met (e.g., not pausing due to tab switch)
@@ -199,25 +202,17 @@ function startMonitoring() {
   setupKeyboardListener();
 }
 
-// Track visibility changes
+// Track visibility changes (for logging and conditional logic only)
 document.addEventListener('visibilitychange', () => {
   isTabVisible = !document.hidden;
   console.log('MusicIO: Tab visibility changed:', isTabVisible ? 'visible' : 'hidden');
   
-  // Stop monitoring when tab is hidden to avoid any interference
-  if (!isTabVisible) {
-    if (checkInterval) {
-      clearInterval(checkInterval);
-      checkInterval = null;
-      console.log('MusicIO: Paused monitoring while tab is hidden');
-    }
-  } else {
-    // Resume monitoring when tab becomes visible
-    if (!checkInterval) {
-      console.log('MusicIO: Resumed monitoring');
-      checkInterval = setInterval(monitorTrack, 10000);
-      setTimeout(monitorTrack, 500);
-    }
+  // Continue monitoring in background - do NOT stop the interval
+  // This allows us to detect track changes even when tab is hidden
+  if (isTabVisible) {
+    // When tab becomes visible again, do an immediate check
+    console.log('MusicIO: Tab became visible - performing immediate check');
+    setTimeout(monitorTrack, 500);
   }
 });
 
