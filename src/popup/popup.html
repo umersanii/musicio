@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MusicIO Settings</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>🎵 MusicIO</h1>
+      <p class="subtitle">YouTube Music Webhook</p>
+    </div>
+    
+    <div class="content">
+      <div class="form-group">
+        <label for="webhookUrl">Webhook URL</label>
+        <input 
+          type="url" 
+          id="webhookUrl" 
+          placeholder="https://your-server.com/webhook"
+          autocomplete="off"
+        >
+      </div>
+      
+      <div class="button-group">
+        <button id="saveBtn" class="btn btn-primary">Save</button>
+        <button id="testBtn" class="btn btn-secondary">Test</button>
+      </div>
+      
+      <div id="status" class="status"></div>
+      
+      <div class="info">
+        <h3>How to use:</h3>
+        <ol>
+          <li>Enter your webhook URL above</li>
+          <li>Click "Save"</li>
+          <li>Open YouTube Music and play a song</li>
+          <li>Track data will be sent to your webhook</li>
+        </ol>
+      </div>
+      
+      <div class="footer">
+        <p>v1.0.0</p>
+      </div>
+    </div>
+  </div>
+  
+  <script src="popup.js"></script>
+</body>
+</html>
